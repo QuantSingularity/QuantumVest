@@ -468,10 +468,19 @@ jobs:
       - name: Install lychee (link checker)
         run: |
           set -euo pipefail
+          # Retries transient failures (504s etc.) and downloads to a file first, so a
+          # partial response is never piped into tar.
+          download() {
+            curl --fail --silent --show-error --location \
+              --retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240 \
+              --connect-timeout 20 --max-time 120 --output "$2" "$1"
+          }
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar xz -C "$HOME/.local/bin" --strip-components=1 --wildcards '*/lychee'
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          download "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz" "$archive"
+          tar xzf "$archive" -C "$HOME/.local/bin" --strip-components=1 --wildcards '*/lychee'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/lychee" --version
 
       - name: Check internal links and anchors
         run: |
@@ -643,9 +652,16 @@ jobs:
       - name: Install kubeconform
         run: |
           set -euo pipefail
+          # Retries transient failures (504s etc.) and downloads to a file first, so a
+          # partial response is never piped into tar.
+          download() {
+            curl --fail --silent --show-error --location \
+              --retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240 \
+              --connect-timeout 20 --max-time 120 --output "$2" "$1"
+          }
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | tar xz -C "$HOME/.local/bin" kubeconform
+          download "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" "$RUNNER_TEMP/kubeconform.tar.gz"
+          tar xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$HOME/.local/bin" kubeconform
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Helm lint (default values and every environment)
@@ -824,9 +840,15 @@ jobs:
       - name: Lint Dockerfiles (fails on errors, prints warnings)
         run: |
           set -euo pipefail
+          # Retries transient failures (504s etc.) and downloads to a file first, so a
+          # partial response is never piped into tar.
+          download() {
+            curl --fail --silent --show-error --location \
+              --retry 6 --retry-all-errors --retry-delay 5 --retry-max-time 240 \
+              --connect-timeout 20 --max-time 120 --output "$2" "$1"
+          }
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL -o "$HOME/.local/bin/hadolint" \
-            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          download "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64" "$HOME/.local/bin/hadolint"
           chmod +x "$HOME/.local/bin/hadolint"
           hadolint --failure-threshold error \
             infrastructure/docker/Dockerfile.backend infrastructure/docker/Dockerfile.frontend
